@@ -10,6 +10,42 @@ pgvector.
 
 Assessment version: **2026.11** (`mle-v2026.11`). What changed between versions is in [`CHANGELOG.md`](CHANGELOG.md).
 
+## Running my solution
+
+See [`DESIGN.md`](DESIGN.md) for architecture, data findings, assumptions, bilingual evaluation, and 10x scaling notes.
+
+```bash
+# 1. Install dependencies (Python 3.14 via uv)
+uv sync --locked
+
+# 2. Start Postgres (pgvector) and RabbitMQ
+docker compose up -d --wait
+
+# 3. Publish the 2,518 registry events onto RabbitMQ
+uv run python -m producer.publish
+
+# 4. Run the consumer (processes batches of 32; Ctrl+C once caught up, or keep running)
+uv run python -m src.consumer
+
+# 5. Start the FastAPI similarity service (http://127.0.0.1:8000)
+uv run uvicorn src.api:app --host 127.0.0.1 --port 8000
+```
+
+Try an example request while the API is running:
+
+```bash
+curl "http://127.0.0.1:8000/companies/SYN-001550/similar?limit=4"
+curl "http://127.0.0.1:8000/health"
+```
+
+Useful scripts and tests:
+
+```bash
+uv run python src/explore.py       # inspect all 2,518 raw feed messages (no Docker needed)
+uv run pytest -v                   # run unit + API integration tests (12 tests)
+uv run python -m src.benchmark     # DB summary, 50-query latency, and EN vs BM model check
+```
+
 ## The scenario
 
 When someone opens a company's page on the OneCredit portal, we want to show a **"Similar companies"** panel next to
